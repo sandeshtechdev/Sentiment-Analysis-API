@@ -8,14 +8,4 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.11"}
       - run: pip install -r requirements.txt
-      - name: Run tests
-        run: |
-          set -o pipefail
-          {
-            python -c "import sys,nltk,flask,pytest; print('py',sys.version.split()[0],'nltk',nltk.__version__,'flask',flask.__version__,'pytest',pytest.__version__)"
-            pytest -q -rA
-          } 2>&1 | tee pytest_out.txt
-      - name: Surface failure
-        if: failure()
-        run: |
-          python3 -c "import urllib.parse,pathlib; print('::error::'+urllib.parse.quote(pathlib.Path('pytest_out.txt').read_text(errors='replace')[-2500:]))"
+      - run: pytest -q
