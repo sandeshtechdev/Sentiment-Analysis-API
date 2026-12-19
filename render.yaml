@@ -18,7 +18,3 @@ services:
         value: "1"
       - key: WEB_CONCURRENCY
         value: "2"
-      - key: RATE_LIMIT
-        value: "120"
-      - key: DEFAULT_MODEL
-        value: vader
