@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sentiment Analysis API</title>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--tx:#e2e8f0;--mut:#94a3b8;--pos:#22c55e;--neg:#ef4444;--neu:#eab308;--acc:#6366f1}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--tx)}
+.wrap{max-width:760px;margin:0 auto;padding:28px 16px}
+h1{margin:0 0 4px;font-size:28px}.sub{color:var(--mut);margin-bottom:22px}
+.card{background:var(--card);border-radius:14px;padding:18px;margin-bottom:16px}
+.tabs{display:flex;gap:8px;margin-bottom:14px}
+.tab{padding:8px 14px;border-radius:8px;border:0;background:#334155;color:var(--tx);cursor:pointer;font-size:15px}
+.tab.on{background:var(--acc)}
+textarea,select,input{width:100%;background:#0f172a;color:var(--tx);border:1px solid #334155;border-radius:8px;padding:10px;font-size:16px;font-family:inherit}
+textarea{height:110px;resize:vertical}
+.row{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}.row>*{flex:1;min-width:140px}
+button.go{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:11px;font-size:16px;cursor:pointer}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.chip{background:#334155;border-radius:999px;padding:5px 11px;font-size:13px;cursor:pointer;color:var(--mut)}
+.badge{display:inline-block;padding:5px 14px;border-radius:999px;font-weight:700;text-transform:uppercase;font-size:14px}
+.positive{background:#14532d;color:var(--pos)}.negative{background:#7f1d1d;color:var(--neg)}.neutral{background:#713f12;color:var(--neu)}
+.bar{height:9px;border-radius:5px;background:#0f172a;margin:4px 0 10px;overflow:hidden}.bar i{display:block;height:100%}
+.meta{color:var(--mut);font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:7px;border-bottom:1px solid #334155;text-align:left}
+.hist div{padding:6px 0;border-bottom:1px solid #334155;font-size:14px;display:flex;gap:8px;justify-content:space-between}
+.hide{display:none}
+</style></head><body><div class="wrap">
+<h1>💬 Sentiment Analysis API</h1>
+<div class="sub">VADER + Hugging Face · English &amp; Roman Urdu · <a style="color:var(--acc)" href="/api/v1/stats">stats</a> · <a style="color:var(--acc)" href="/api/v1/models">models</a></div>
+
+<div class="card">
+  <div class="tabs"><button class="tab on" id="t1" onclick="tab(1)">Single text</button><button class="tab" id="t2" onclick="tab(2)">Batch (one per line)</button></div>
+  <div id="p1"><textarea id="one" placeholder="Type a sentence...">Ye project bohat zabardast hai!</textarea>
+    <div class="chips" id="chips"></div></div>
+  <div id="p2" class="hide"><textarea id="many" placeholder="One sentence per line">I love this
+This is the worst
+Meeting at 5 pm
+ye acha nahi hai</textarea></div>
+  <div class="row">
+    <select id="model"><option value="vader">VADER (fast)</option><option value="transformer">Transformer (Hugging Face)</option></select>
+    {% if key_required %}<input id="key" placeholder="API key">{% else %}<input id="key" class="hide">{% endif %}
+    <button class="go" onclick="run()">Analyze</button>
+  </div>
+</div>
+
+<div class="card hide" id="resCard"><div id="res"></div></div>
+<div class="card hide" id="histCard"><b>Recent</b><div class="hist" id="hist"></div></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);let mode=1,hist=[];
+const ex=["I love this project!","This is terrible, I hate it","The meeting is at 5 pm","ye acha nahi hai","bakwas service, bohat bura experience","wah kya baat hai, mashallah"];
+$('chips').innerHTML=ex.map(e=>`<span class="chip" onclick="$('one').value=this.textContent">${e}</span>`).join('');
+function tab(n){mode=n;$('p1').classList.toggle('hide',n!=1);$('p2').classList.toggle('hide',n!=2);$('t1').classList.toggle('on',n==1);$('t2').classList.toggle('on',n==2)}
+const col={positive:'var(--pos)',negative:'var(--neg)',neutral:'var(--neu)'};
+const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+async function call(path,body){
+  const h={'Content-Type':'application/json'};if($('key').value)h['X-API-Key']=$('key').value;
+  const r=await fetch('/api/v1/'+path,{method:'POST',headers:h,body:JSON.stringify(body)});
+  const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);return j}
+function single(r){
+  let bars='';if(r.details)bars=['pos','neu','neg'].map(k=>`<div class="meta">${k} ${(r.details[k]*100).toFixed(0)}%</div><div class="bar"><i style="width:${r.details[k]*100}%;background:${k=='pos'?col.positive:k=='neg'?col.negative:col.neutral}"></i></div>`).join('');
+  return `<span class="badge ${r.label}">${r.label}</span> <span class="meta">confidence ${(r.score*100).toFixed(0)}% · model ${r.model}${r.cached?' · cached':''}</span>
+  <div class="bar" style="margin-top:12px"><i style="width:${r.score*100}%;background:${col[r.label]}"></i></div>${bars}${r.note?`<div class="meta">${esc(r.note)}</div>`:''}`}
+async function run(){
+  $('resCard').classList.remove('hide');$('res').textContent='Analyzing...';
+  try{
+    const model=$('model').value;
+    if(mode==1){const t=$('one').value;const r=await call('predict',{text:t,model});$('res').innerHTML=single(r);
+      hist.unshift([t,r.label]);hist=hist.slice(0,6);
+      $('histCard').classList.remove('hide');$('hist').innerHTML=hist.map(h=>`<div><span>${esc(h[0])}</span><span class="badge ${h[1]}" style="padding:1px 9px;font-size:12px">${h[1]}</span></div>`).join('')}
+    else{const texts=$('many').value.split('\n').map(s=>s.trim()).filter(Boolean);const r=await call('predict/batch',{texts,model});
+      $('res').innerHTML=`<div class="meta">positive ${r.summary.positive} · neutral ${r.summary.neutral} · negative ${r.summary.negative}</div><table><tr><th>Text</th><th>Label</th></tr>${r.results.map(x=>`<tr><td>${esc(x.text)}</td><td><span class="badge ${x.label}" style="padding:1px 9px;font-size:12px">${x.label}</span></td></tr>`).join('')}</table>`}
+  }catch(e){$('res').innerHTML='<span class="badge negative">error</span> '+esc(e.message)}}
+</script></body></html>

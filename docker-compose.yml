@@ -1,0 +1,9 @@
+services:
+  api:
+    build: .
+    ports: ["5000:5000"]
+    environment:
+      - WEB_CONCURRENCY=2
+      - RATE_LIMIT=120
+      # - API_KEY=change-me
+    restart: unless-stopped

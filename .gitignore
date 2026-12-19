@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Virtualenv
+.venv/
+venv/
+env/
+
+# Environment / secrets
+.env
+.env.*
+
+# NLTK data downloaded at build time
+nltk_data/
+
+# OS / editors
+.DS_Store
+.vscode/
+.idea/
